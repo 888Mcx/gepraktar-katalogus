@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load shop_extras %}
-{% block title %}{{ termek.nev }} – Gépraktár{% endblock %}
+{% block title %}{{ termek.nev }} – Gépraktár katalógus{% endblock %}
 
 {% block content %}
 <section>
@@ -10,9 +10,31 @@
         {{ termek.nev }}
     </div>
     <div class="reszletek">
-        <div>
-            {% if termek.kep %}
-                <img src="{{ termek.kep.url }}" alt="{{ termek.nev }}">
+        <div class="galeria" data-galeria>
+            {% if galeria %}
+                <div class="galeria-sav" data-galeria-sav tabindex="0" role="region"
+                     aria-roledescription="képváltó" aria-label="{{ termek.nev }} képei">
+                    {% for kep in galeria %}
+                        <div class="galeria-dia" data-galeria-dia>
+                            {# Kattintásra / koppintásra teljes méretben, új lapon nyílik meg #}
+                            <a href="{{ kep.url }}" target="_blank" rel="noopener" draggable="false"
+                               title="Megnyitás teljes méretben">
+                                <img src="{{ kep.url }}" alt="{{ termek.nev }} – {{ forloop.counter }}. kép"
+                                     loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" draggable="false">
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+                {% if galeria|length > 1 %}
+                    <button type="button" class="galeria-nyil galeria-elozo" data-galeria-elozo aria-label="Előző kép">&#10094;</button>
+                    <button type="button" class="galeria-nyil galeria-kovetkezo" data-galeria-kovetkezo aria-label="Következő kép">&#10095;</button>
+                    <div class="galeria-pontok" data-galeria-pontok>
+                        {% for kep in galeria %}
+                            <button type="button" class="galeria-pont{% if forloop.first %} aktiv{% endif %}"
+                                    data-galeria-pont="{{ forloop.counter0 }}" aria-label="{{ forloop.counter }}. kép"></button>
+                        {% endfor %}
+                    </div>
+                {% endif %}
             {% else %}
                 <div class="nincs-kep">Fotó hamarosan</div>
             {% endif %}
@@ -36,4 +58,11 @@
         </div>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+    {% if galeria|length > 1 %}
+        {% load static %}
+        <script src="{% static 'js/galeria.js' %}" defer></script>
+    {% endif %}
 {% endblock %}

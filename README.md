@@ -2,7 +2,7 @@
 
 Új és használt háztartási gépek **katalógusa**: a látogatók rácsban látják a termékeket, szűrhetnek kategóriára és állapotra, megnyithatják a termékoldalt, és mindenhol látják az aktuális készletet („Raktáron: N db” / „Elfogyott”) és az árat. **Nincs** regisztráció, belépés, kosár vagy rendelés. Az egész tartalmat az admin felületen (`/admin`) lehet kezelni: kategóriák, termékek (név, leírás, ár, készlet, kép, aktív/rejtett, sorrend).
 
-Django 5.2, SQLite (alapból), a feltöltött képek a szerver lemezén (`media/`) vannak. Éles futtatás: Oracle Cloud ingyenes Ubuntu szerver, gunicorn + nginx.
+Django 4.2 LTS, SQLite (alapból), a feltöltött képek a szerver lemezén (`media/`) vannak. Éles futtatás: Oracle Cloud ingyenes Ubuntu szerver, gunicorn + nginx.
 
 **Telepítés a szerverre és helyi futtatás lépésről lépésre: [TELEPITES_ORACLE.md](TELEPITES_ORACLE.md)**
 

@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.db.models import Count
 from django.utils.html import format_html
 
-from .models import Kategoria, Termek
+from .models import Kategoria, Termek, TermekKep
 
 admin.site.site_header = "Gépraktár – katalógus kezelése"
 admin.site.site_title = "Gépraktár admin"
@@ -25,6 +25,30 @@ class KategoriaAdmin(admin.ModelAdmin):
         return obj._termek_darab
 
 
+class TermekKepInline(admin.TabularInline):
+    """További képek a termék szerkesztő oldalán (legfeljebb 4)."""
+
+    model = TermekKep
+    extra = 4
+    max_num = 4
+    fields = ("elonezet", "kep", "sorrend")
+    readonly_fields = ("elonezet",)
+    verbose_name = "további kép"
+    verbose_name_plural = (
+        "További képek – összesen 5 kép lehet termékenként: a főkép + 4 további kép. "
+        "A termékoldalon a látogatók csúsztatva nézhetik meg őket (először a főkép, utána ezek sorrendben)."
+    )
+
+    @admin.display(description="Előnézet")
+    def elonezet(self, obj):
+        if obj.pk and obj.kep:
+            return format_html(
+                '<img src="{}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:6px;">',
+                obj.kep.url,
+            )
+        return "–"
+
+
 @admin.register(Termek)
 class TermekAdmin(admin.ModelAdmin):
     list_display = ("miniatura", "nev", "kategoria", "allapot", "ar", "keszlet", "aktiv", "sorrend")
@@ -37,10 +61,11 @@ class TermekAdmin(admin.ModelAdmin):
     list_per_page = 100
     readonly_fields = ("kep_elonezet", "letrehozva")
     actions = ["elfogyottnak_jelol", "aktival", "inaktival"]
+    inlines = [TermekKepInline]
     fieldsets = (
         ("Alapadatok", {"fields": ("nev", "slug", "kategoria", "allapot", "leiras")}),
         ("Ár és készlet", {"fields": ("ar", "keszlet")}),
-        ("Kép", {"fields": ("kep", "kep_elonezet")}),
+        ("Főkép", {"fields": ("kep", "kep_elonezet")}),
         ("Megjelenés", {"fields": ("aktiv", "sorrend", "letrehozva")}),
     )
 

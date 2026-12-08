@@ -5,19 +5,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Gépraktár – Új és használt háztartási gépek{% endblock %}</title>
+    <title>{% block title %}Gépraktár katalógus – Új és használt háztartási gépek{% endblock %}</title>
     <link rel="icon" href="{% static 'img/logo.png' %}">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
     <header>
         <a class="logo" href="{% url 'termek_lista' %}">
-            <img src="{% static 'img/logo.png' %}" alt="Gépraktár">
-            Gépraktár
+            <img src="{% static 'img/logo.png' %}" alt="Gépraktár katalógus">
+            <span class="logo-szoveg">
+                <span class="logo-nev">Gépraktár</span>
+                <span class="logo-alcim">katalógus</span>
+            </span>
         </a>
         <nav>
-            <a href="{% url 'termek_lista' %}#termekek">Termékek</a>
-            <a href="{% url 'termek_lista' %}#rolunk">Rólunk</a>
             <a href="#kapcsolat">Kapcsolat</a>
         </nav>
     </header>
@@ -30,6 +31,10 @@
             Email: <a href="mailto:{{ BOLT_EMAIL }}">{{ BOLT_EMAIL }}</a> |
             Telefon: <a href="tel:{{ BOLT_TELEFON_LINK }}">{{ BOLT_TELEFON }}</a>
         </p>
+        <p>
+            <a href="https://www.facebook.com/groups/3445227545529946/?ref=share" target="_blank" rel="noopener">Facebook csoportunk</a>
+        </p>
     </footer>
+    {% block extra_js %}{% endblock %}
 </body>
 </html>

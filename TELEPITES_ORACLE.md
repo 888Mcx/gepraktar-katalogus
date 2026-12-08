@@ -132,7 +132,7 @@ Ezután böngészőben:
 
 - **Shop → Kategóriák:** új kategória felvétele (a „Slug” magától kitöltődik), sorrend módosítása (kisebb szám = előrébb).
 - **Shop → Termékek:** a lista táblázatában közvetlenül átírhatod az **árat, a készletet, az aktív jelölést és a sorrendet**, majd a lap alján **Mentés**. Keresés névre, szűrés kategóriára / állapotra / aktívra.
-- **Új termék:** jobb felül „Új termék”: név, kategória, állapot, leírás, ár, készlet, kép feltöltése (max. 10 MB, a nagy képeket a program automatikusan 1600 pixelre kicsinyíti).
+- **Új termék:** jobb felül „Új termék”: név, kategória, állapot, leírás, ár, készlet, kép feltöltése (egyszerre összesen max. 50 MB, a nagy képeket a program automatikusan 1600 pixelre kicsinyíti).
 - **Elfogyott termék:** állítsd a készletet 0-ra (vagy jelöld ki a listában, és a „Művelet” menüből: „Jelölés: Elfogyott”). Az oldalon „Elfogyott” jelenik meg.
 - **Elrejtés:** vedd ki az „Aktív” pipát, a termék eltűnik az oldalról, de megmarad az adminban.
 - A mintatermékeket nyugodtan átírhatod vagy törölheted. Kategóriát csak akkor lehet törölni, ha nincs benne termék.
@@ -188,7 +188,7 @@ sudo tail -n 20 /var/log/nginx/error.log
 
 **Admin belépés: átirányít, de nem lépsz be:** a `.env`-ben `HTTPS=True` van, de még nincs tanúsítvány. Állítsd `False`-ra, és indítsd újra a szolgáltatást.
 
-**Képfeltöltésnél „413 Request Entity Too Large”:** a kép nagyobb 10 MB-nál. Kicsinyítsd (a telefonos fotók általában belefér).
+**Képfeltöltésnél „413 Request Entity Too Large”:** a feltöltött képek együtt nagyobbak 50 MB-nál. Kicsinyítsd (a telefonos fotók általában belefér).
 
 **Az nginx nem indul:** `sudo nginx -t` kiírja a hibás sort.
 

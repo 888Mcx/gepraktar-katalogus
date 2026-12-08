@@ -1,7 +1,7 @@
 """
 A katalógus adatmodelljei (adatbázis-táblák).
 
-Két tábla van: Kategoria és Termek. Minden tartalmat az admin felületen
+Három tábla van: Kategoria, Termek és TermekKep (további termékképek). Minden tartalmat az admin felületen
 (/admin) lehet kezelni.
 """
 from io import BytesIO
@@ -36,6 +36,44 @@ class Kategoria(models.Model):
         return self.nev
 
 
+def kep_kicsinyites(mezo):
+    """A túl nagy feltöltött képet KEP_MAX_MERET pixelesre kicsinyíti.
+
+    A `mezo` egy ImageFieldFile (pl. termek.kep). Ha bármi gond van, az
+    eredeti feltöltést tartjuk meg.
+    """
+    from PIL import Image, ImageOps
+
+    try:
+        mezo.file.seek(0)
+        kep = Image.open(mezo.file)
+        kep = ImageOps.exif_transpose(kep)  # a telefonos fotók forgatása
+        atlatszo = kep.mode in ("RGBA", "LA") or (kep.mode == "P" and "transparency" in kep.info)
+        if max(kep.size) <= KEP_MAX_MERET and kep.format in ("JPEG", "PNG", "WEBP"):
+            mezo.file.seek(0)
+            return  # nem kell átméretezni
+        kep.thumbnail((KEP_MAX_MERET, KEP_MAX_MERET))
+        puffer = BytesIO()
+        if atlatszo:
+            kep.convert("RGBA").save(puffer, "PNG", optimize=True)
+            kiterjesztes = ".png"
+        else:
+            kep.convert("RGB").save(puffer, "JPEG", quality=85, optimize=True)
+            kiterjesztes = ".jpg"
+        nev = Path(mezo.name).stem + kiterjesztes
+        mezo.save(nev, ContentFile(puffer.getvalue()), save=False)
+    except Exception:
+        try:
+            mezo.file.seek(0)
+        except Exception:
+            pass
+
+
+def _uj_feltoltes(mezo):
+    """Igaz, ha a mezőben most feltöltött (még nem mentett) fájl van."""
+    return bool(mezo) and not getattr(mezo, "_committed", True)
+
+
 class Termek(models.Model):
     """Egy katalógusban szereplő termék (új vagy használt)."""
 
@@ -51,7 +89,10 @@ class Termek(models.Model):
     allapot = models.CharField("Állapot", max_length=10, choices=Allapot.choices, default=Allapot.UJ)
     ar = models.PositiveIntegerField("Ár (Ft)", validators=[MinValueValidator(1)])  # egész forint
     leiras = models.TextField("Leírás", blank=True)
-    kep = models.ImageField("Kép", upload_to="termekek/", blank=True, null=True)
+    kep = models.ImageField(
+        "Főkép", upload_to="termekek/", blank=True, null=True,
+        help_text="Ez látszik a termékcsempén. További képeket lent, a „További képek” résznél tölthetsz fel.",
+    )
     keszlet = models.PositiveIntegerField("Készlet (db)", default=1)
     aktiv = models.BooleanField(
         "Aktív", default=True, help_text="Ha nincs bepipálva, a termék nem látszik az oldalon."
@@ -79,35 +120,67 @@ class Termek(models.Model):
 
     def save(self, *args, **kwargs):
         # Csak az újonnan feltöltött képet kicsinyítjük (a már mentettet nem).
-        if self.kep and not getattr(self.kep, "_committed", True):
-            self._kep_kicsinyites()
+        if _uj_feltoltes(self.kep):
+            kep_kicsinyites(self.kep)
         super().save(*args, **kwargs)
 
-    def _kep_kicsinyites(self):
-        """A túl nagy feltöltött képet KEP_MAX_MERET pixelesre kicsinyíti."""
-        from PIL import Image, ImageOps
+    def galeria(self):
+        """A termékoldali képváltó képei: először a főkép, utána a további képek
+        sorrend szerint (az üres főképet kihagyja)."""
+        kepek = []
+        if self.kep:
+            kepek.append(self.kep)
+        for tovabbi in self.kepek.all():
+            if tovabbi.kep:
+                kepek.append(tovabbi.kep)
+        return kepek
 
+
+class TermekKep(models.Model):
+    """További kép egy termékhez. A főkép a Termek.kep mezőben van, ehhez
+    legfeljebb 4 további kép tartozhat: összesen 5 kép termékenként."""
+
+    termek = models.ForeignKey(
+        Termek, verbose_name="Termék", on_delete=models.CASCADE, related_name="kepek"
+    )
+    kep = models.ImageField("Kép", upload_to="termekek/")
+    sorrend = models.PositiveIntegerField(
+        "Sorrend", default=100, help_text="Kisebb szám = előrébb jelenik meg."
+    )
+
+    class Meta:
+        verbose_name = "További kép"
+        verbose_name_plural = "További képek"
+        ordering = ["sorrend", "id"]
+
+    def __str__(self):
+        return f"{self.termek.nev} – kép #{self.pk}"
+
+    def save(self, *args, **kwargs):
+        if _uj_feltoltes(self.kep):
+            kep_kicsinyites(self.kep)
+        super().save(*args, **kwargs)
+
+
+# --- Fájlok törlése, ha a termék / kép törlődik ----------------------------------
+# A Django az ImageField fájlját nem törli automatikusan a lemezről.
+from django.db.models.signals import post_delete  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+def _fajl_torles(mezo):
+    if mezo and mezo.name:
         try:
-            self.kep.file.seek(0)
-            kep = Image.open(self.kep.file)
-            kep = ImageOps.exif_transpose(kep)  # a telefonos fotók forgatása
-            atlatszo = kep.mode in ("RGBA", "LA") or (kep.mode == "P" and "transparency" in kep.info)
-            if max(kep.size) <= KEP_MAX_MERET and kep.format in ("JPEG", "PNG", "WEBP"):
-                self.kep.file.seek(0)
-                return  # nem kell átméretezni
-            kep.thumbnail((KEP_MAX_MERET, KEP_MAX_MERET))
-            puffer = BytesIO()
-            if atlatszo:
-                kep.convert("RGBA").save(puffer, "PNG", optimize=True)
-                kiterjesztes = ".png"
-            else:
-                kep.convert("RGB").save(puffer, "JPEG", quality=85, optimize=True)
-                kiterjesztes = ".jpg"
-            nev = Path(self.kep.name).stem + kiterjesztes
-            self.kep.save(nev, ContentFile(puffer.getvalue()), save=False)
+            mezo.storage.delete(mezo.name)
         except Exception:
-            # Ha bármi gond van, megtartjuk az eredeti feltöltést.
-            try:
-                self.kep.file.seek(0)
-            except Exception:
-                pass
+            pass  # ha nem sikerül, nem állítjuk meg a törlést
+
+
+@receiver(post_delete, sender=Termek)
+def _termek_kep_torlese(sender, instance, **kwargs):
+    _fajl_torles(instance.kep)
+
+
+@receiver(post_delete, sender=TermekKep)
+def _tovabbi_kep_torlese(sender, instance, **kwargs):
+    _fajl_torles(instance.kep)

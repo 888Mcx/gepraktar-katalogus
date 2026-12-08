@@ -1,4 +1,5 @@
 """Automatikus tesztek. Futtatás: python manage.py test"""
+import os
 import shutil
 import tempfile
 from io import BytesIO
@@ -187,3 +188,167 @@ class KepFeltoltesTeszt(TestCase):
             kep = Image.open(t.kep.path)
             self.assertEqual(max(kep.size), 1600)
             self.assertTrue(t.kep.url.startswith("/media/termekek/"))
+
+
+class FejlecLablecTesztek(TestCase):
+    def setUp(self):
+        self.kat = Kategoria.objects.create(nev="Mosógépek", slug="mosogepek")
+        self.termek = Termek.objects.create(
+            nev="Teszt mosógép", slug="teszt-mosogep", kategoria=self.kat, ar=100000, keszlet=3
+        )
+
+    def test_fejlec_ket_sorban_es_nincs_termekek_rolunk_ful(self):
+        for url in (reverse("termek_lista"), self.termek.get_absolute_url()):
+            html = self.client.get(url).content.decode()
+            self.assertIn('<span class="logo-nev">Gépraktár</span>', html)
+            self.assertIn('<span class="logo-alcim">katalógus</span>', html)
+            self.assertNotIn("#rolunk", html)
+            self.assertNotIn("Rólunk", html)
+            self.assertNotIn('id="rolunk"', html)
+
+        nav = self.client.get(reverse("termek_lista")).content.decode()
+        nav = nav[nav.index("<nav>"):nav.index("</nav>")]
+        self.assertNotIn("Termékek", nav)
+        self.assertIn("Kapcsolat", nav)
+
+    def test_facebook_link_a_lablecben(self):
+        html = self.client.get(reverse("termek_lista")).content.decode()
+        foot = html[html.index("<footer"):html.index("</footer>")]
+        self.assertIn(
+            '<a href="https://www.facebook.com/groups/3445227545529946/?ref=share" '
+            'target="_blank" rel="noopener">Facebook csoportunk</a>',
+            foot,
+        )
+        # a link a lábléc alján van (a telefonos sor után)
+        self.assertGreater(foot.index("Facebook csoportunk"), foot.index("Telefon:"))
+
+    def test_oldalcim_tartalmazza_a_katalogus_szot(self):
+        self.assertContains(self.client.get(reverse("termek_lista")), "<title>Gépraktár katalógus")
+
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+
+from .models import TermekKep  # noqa: E402
+
+
+def _kep_fajl(nev, meret=(300, 200), szin="blue"):
+    puffer = BytesIO()
+    Image.new("RGB", meret, szin).save(puffer, "JPEG")
+    return SimpleUploadedFile(nev, puffer.getvalue(), content_type="image/jpeg")
+
+
+class GaleriaTesztek(TestCase):
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        self.felulir = override_settings(MEDIA_ROOT=self.media)
+        self.felulir.enable()
+        self.addCleanup(self.felulir.disable)
+        self.kat = Kategoria.objects.create(nev="Mosógépek", slug="mosogepek")
+        self.termek = Termek(nev="Galériás mosógép", slug="galerias", kategoria=self.kat, ar=100000)
+        self.termek.kep = _kep_fajl("fokep.jpg", szin="red")
+        self.termek.save()
+
+    def _tovabbi(self, nev, sorrend, szin="green"):
+        k = TermekKep(termek=self.termek, sorrend=sorrend)
+        k.kep = _kep_fajl(nev, szin=szin)
+        k.save()
+        return k
+
+    def test_tovabbi_kepek_kapcsolat_es_sorrend(self):
+        masodik = self._tovabbi("b.jpg", 20)
+        elso = self._tovabbi("a.jpg", 10)
+        self.assertEqual(list(self.termek.kepek.all()), [elso, masodik])
+        self.assertEqual(TermekKep._meta.verbose_name, "További kép")
+        self.assertEqual(Termek._meta.get_field("kep").verbose_name, "Főkép")
+
+    def test_galeria_sorrend_fokep_elso_majd_tovabbiak(self):
+        self._tovabbi("b.jpg", 20)
+        self._tovabbi("a.jpg", 10)
+        nevek = [k.name for k in self.termek.galeria()]
+        self.assertEqual(len(nevek), 3)
+        self.assertIn("fokep", nevek[0])
+        self.assertIn("/a", nevek[1])
+        self.assertIn("/b", nevek[2])
+
+    def test_galeria_fokep_nelkul_csak_tovabbiak(self):
+        self.termek.kep = None
+        self.termek.save()
+        self._tovabbi("a.jpg", 10)
+        self.assertEqual(len(self.termek.galeria()), 1)
+
+    def test_termekoldal_minden_kepet_sorrendben_mutat_vezerlokkel(self):
+        self._tovabbi("b.jpg", 20)
+        self._tovabbi("a.jpg", 10)
+        html = self.client.get(self.termek.get_absolute_url()).content.decode()
+        self.assertEqual(html.count("data-galeria-dia"), 3)
+        self.assertEqual(html.count("data-galeria-pont="), 3)
+        self.assertIn("data-galeria-elozo", html)
+        self.assertIn("data-galeria-kovetkezo", html)
+        self.assertIn("galeria.js", html)
+        urls = [k.url for k in self.termek.galeria()]
+        i_fokep, i_a, i_b = (html.index(u) for u in urls)
+        self.assertLess(i_fokep, i_a)
+        self.assertLess(i_a, i_b)
+        # a képre kattintva új lapon nyílik meg
+        self.assertIn('target="_blank" rel="noopener"', html)
+
+    def test_egyetlen_kep_eseten_nincsenek_vezerlok(self):
+        html = self.client.get(self.termek.get_absolute_url()).content.decode()
+        self.assertEqual(html.count("data-galeria-dia"), 1)
+        self.assertNotIn("data-galeria-nyil", html)
+        self.assertNotIn("data-galeria-elozo", html)
+        self.assertNotIn("data-galeria-pontok", html)
+        self.assertNotIn("galeria.js", html)
+
+    def test_kep_nelkul_foto_hamarosan(self):
+        self.termek.kep = None
+        self.termek.save()
+        html = self.client.get(self.termek.get_absolute_url()).content.decode()
+        self.assertIn("Fotó hamarosan", html)
+        self.assertNotIn("data-galeria-dia", html)
+
+    def test_csempen_csak_a_fokep_latszik(self):
+        self._tovabbi("a.jpg", 10)
+        html = self.client.get(reverse("termek_lista")).content.decode()
+        self.assertIn("fokep", html)
+        self.assertNotIn("/a.jpg", html)
+
+    def test_tovabbi_kep_nagy_kep_kicsinyitve(self):
+        k = TermekKep(termek=self.termek)
+        k.kep = _kep_fajl("nagy.jpg", meret=(3000, 2000))
+        k.save()
+        self.assertEqual(max(Image.open(k.kep.path).size), 1600)
+
+    def test_termek_torlesekor_a_tovabbi_kepek_es_fajlok_torlodnek(self):
+        k = self._tovabbi("a.jpg", 10)
+        utak = [self.termek.kep.path, k.kep.path]
+        for u in utak:
+            self.assertTrue(os.path.exists(u))
+        self.termek.delete()
+        self.assertEqual(TermekKep.objects.count(), 0)
+        for u in utak:
+            self.assertFalse(os.path.exists(u))
+
+
+class GaleriaAdminTesztek(TestCase):
+    def setUp(self):
+        self.kat = Kategoria.objects.create(nev="Mosógépek", slug="mosogepek")
+        self.termek = Termek.objects.create(nev="T", slug="t", kategoria=self.kat, ar=1000)
+        self.admin = User.objects.create_superuser("admin", "a@example.com", "Nagyon-Eros-Jelszo-77")
+        self.client.force_login(self.admin)
+
+    def test_inline_jelen_van_a_szerkesztoben(self):
+        html = self.client.get(f"/admin/shop/termek/{self.termek.pk}/change/").content.decode()
+        self.assertIn("kepek-TOTAL_FORMS", html)
+        self.assertIn("összesen 5 kép lehet", html)
+
+    def test_inline_legfeljebb_4_tovabbi_kep(self):
+        from django.contrib.admin.sites import site
+        from django.test import RequestFactory
+        from .admin import TermekKepInline
+        inline = TermekKepInline(Termek, site)
+        keres = RequestFactory().get("/")
+        keres.user = self.admin
+        self.assertEqual(inline.get_max_num(keres, self.termek), 4)
+        self.assertEqual(inline.get_extra(keres, self.termek), 4)

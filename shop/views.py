@@ -40,5 +40,9 @@ def termek_lista(request):
 
 def termek_reszletek(request, slug):
     """Egy termék oldala (az inaktív termék 404-et ad)."""
-    termek = get_object_or_404(Termek.objects.select_related("kategoria"), slug=slug, aktiv=True)
-    return render(request, "shop/termek_reszletek.html", {"termek": termek})
+    termek = get_object_or_404(
+        Termek.objects.select_related("kategoria").prefetch_related("kepek"), slug=slug, aktiv=True
+    )
+    return render(
+        request, "shop/termek_reszletek.html", {"termek": termek, "galeria": termek.galeria()}
+    )
