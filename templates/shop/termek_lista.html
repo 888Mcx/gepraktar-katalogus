@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{# Főoldal: hero + termékek szűrőkkel + Rólunk #}
+
+{% block content %}
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Új és használt háztartási gépek</h1>
+            <p>Mosógépek, szárítógépek, sütők, hűtők és vegyes elektronika egy helyen. A használt gépeket ellenőrizzük, a termékeket garanciával adjuk.</p>
+            <a class="cta" href="#termekek">Kínálat megtekintése</a>
+        </div>
+    </section>
+
+    <section id="termekek">
+        <h2>Aktuális kínálat és készlet</h2>
+
+        {# Kategória szűrő: a gombok linkek, amik GET paraméterrel szűrnek #}
+        <div class="categories">
+            <a class="cat-btn {% if not aktiv_kategoria %}active{% endif %}"
+               href="?{% if aktiv_allapot %}allapot={{ aktiv_allapot }}{% endif %}#termekek">Összes</a>
+            {% for kat in kategoriak %}
+                <a class="cat-btn {% if aktiv_kategoria == kat.slug %}active{% endif %}"
+                   href="?kategoria={{ kat.slug }}{% if aktiv_allapot %}&allapot={{ aktiv_allapot }}{% endif %}#termekek">{{ kat.nev }} <span class="cat-db">{{ kat.darab }}</span></a>
+            {% endfor %}
+        </div>
+
+        {# Új / Használt szűrő #}
+        <div class="categories allapotok">
+            <a class="cat-btn {% if not aktiv_allapot %}active{% endif %}"
+               href="?{% if aktiv_kategoria %}kategoria={{ aktiv_kategoria }}{% endif %}#termekek">Összes állapot</a>
+            {% for ertek, felirat in allapotok %}
+                <a class="cat-btn {% if aktiv_allapot == ertek %}active{% endif %}"
+                   href="?{% if aktiv_kategoria %}kategoria={{ aktiv_kategoria }}&{% endif %}allapot={{ ertek }}#termekek">{{ felirat }}</a>
+            {% endfor %}
+        </div>
+
+        <div class="products">
+            {% for termek in termekek %}
+                {% include "shop/_termek_kartya.html" %}
+            {% endfor %}
+        </div>
+        {% if not termekek %}
+            <p class="nincs-talalat">Ebben a kategóriában most nincs megjeleníthető termék.</p>
+        {% endif %}
+    </section>
+
+    <section id="rolunk" style="background:#1e293b;">
+        <h2>Miért a Gépraktár?</h2>
+        <div style="max-width:800px;margin:0 auto;text-align:center;color:#94a3b8;">
+            <p>Új és használt háztartási gépeket kínálunk egy helyen: mosógépet, szárítógépet, sütőt, hűtőt és vegyes elektronikát. A használt készülékeket átnézzük és kipróbáljuk, a termékeket garanciával adjuk. Az aktuális készletet itt mindig naponta frissítjük. Érdeklődni telefonon vagy emailben lehet (lásd az oldal alján).</p>
+        </div>
+    </section>
+{% endblock %}

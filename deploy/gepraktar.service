@@ -1,0 +1,38 @@
+# systemd szolgáltatás a Gépraktár katalógushoz (gunicorn, unix socket).
+# A deploy/telepites.sh ezt másolja a /etc/systemd/system/gepraktar.service helyre.
+#
+# Feltételezett mappák (Oracle Ubuntu, ubuntu felhasználó):
+#   /home/ubuntu/gepraktar        a kód (itt van a manage.py és a .env)
+#   /home/ubuntu/gepraktar/venv   a virtuális környezet
+
+[Unit]
+Description=Gepraktar katalogus (gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+# A www-data csoport miatt tud a nginx a socketre csatlakozni
+Group=www-data
+WorkingDirectory=/home/ubuntu/gepraktar
+# A .env fájlt a Django (python-dotenv) magától beolvassa a WorkingDirectory-ból.
+# A systemd létrehozza a /run/gepraktar mappát a socketnek (újraindításkor is)
+RuntimeDirectory=gepraktar
+RuntimeDirectoryMode=0750
+# 2 worker elég az 1 GB RAM-os gépre. A --umask 007 csak a socketre vonatkozik (0660).
+ExecStart=/home/ubuntu/gepraktar/venv/bin/gunicorn \
+    --workers 2 \
+    --bind unix:/run/gepraktar/gunicorn.sock \
+    --umask 007 \
+    --timeout 60 \
+    --access-logfile - \
+    --error-logfile - \
+    gepraktar_site.wsgi:application
+# Ha összeomlik, induljon újra
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+# Gép újraindításakor is induljon el
+WantedBy=multi-user.target

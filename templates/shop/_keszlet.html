@@ -1,0 +1,6 @@
+{# Készletjelző. Változó: termek #}
+{% if termek.raktaron %}
+    <div class="keszlet {% if termek.keszlet <= 2 %}keszlet-kevesebb{% else %}keszlet-van{% endif %}">Raktáron: {{ termek.keszlet }} db</div>
+{% else %}
+    <div class="keszlet keszlet-nincs">Elfogyott</div>
+{% endif %}

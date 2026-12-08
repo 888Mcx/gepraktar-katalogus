@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load shop_extras %}
+{% block title %}{{ termek.nev }} – Gépraktár{% endblock %}
+
+{% block content %}
+<section>
+    <div class="morzsa">
+        <a href="{% url 'termek_lista' %}#termekek">Termékek</a> ›
+        <a href="{% url 'termek_lista' %}?kategoria={{ termek.kategoria.slug }}#termekek">{{ termek.kategoria.nev }}</a> ›
+        {{ termek.nev }}
+    </div>
+    <div class="reszletek">
+        <div>
+            {% if termek.kep %}
+                <img src="{{ termek.kep.url }}" alt="{{ termek.nev }}">
+            {% else %}
+                <div class="nincs-kep">Fotó hamarosan</div>
+            {% endif %}
+        </div>
+        <div>
+            <span class="badge badge-{{ termek.allapot }}">{{ termek.get_allapot_display }}</span>
+            <h1>{{ termek.nev }}</h1>
+            <div class="price">{{ termek.ar|ft }}</div>
+            {% if termek.allapot == 'hasznalt' %}
+                <p class="garancia">✔ Használt, kipróbált, 6 hó garancia</p>
+            {% endif %}
+            <p>{{ termek.leiras|linebreaksbr }}</p>
+            {% include "shop/_keszlet.html" %}
+            <div class="erdeklodes">
+                <p>Érdeklődj a termékről:</p>
+                <p>
+                    Telefon: <a href="tel:{{ BOLT_TELEFON_LINK }}">{{ BOLT_TELEFON }}</a><br>
+                    Email: <a href="mailto:{{ BOLT_EMAIL }}?subject={{ termek.nev|urlencode }}">{{ BOLT_EMAIL }}</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

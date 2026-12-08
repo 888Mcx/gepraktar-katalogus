@@ -1,0 +1,35 @@
+{% load static %}
+{# Alap sablon: minden oldal ebből öröklődik (fejléc, lábléc). #}
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Gépraktár – Új és használt háztartási gépek{% endblock %}</title>
+    <link rel="icon" href="{% static 'img/logo.png' %}">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <header>
+        <a class="logo" href="{% url 'termek_lista' %}">
+            <img src="{% static 'img/logo.png' %}" alt="Gépraktár">
+            Gépraktár
+        </a>
+        <nav>
+            <a href="{% url 'termek_lista' %}#termekek">Termékek</a>
+            <a href="{% url 'termek_lista' %}#rolunk">Rólunk</a>
+            <a href="#kapcsolat">Kapcsolat</a>
+        </nav>
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <footer id="kapcsolat">
+        <p>© 2026 {{ BOLT_NEV }}</p>
+        <p>
+            Email: <a href="mailto:{{ BOLT_EMAIL }}">{{ BOLT_EMAIL }}</a> |
+            Telefon: <a href="tel:{{ BOLT_TELEFON_LINK }}">{{ BOLT_TELEFON }}</a>
+        </p>
+    </footer>
+</body>
+</html>
